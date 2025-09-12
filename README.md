@@ -10,5 +10,13 @@ Video must be under `samples/video.h264`
 
 ffmpeg convert command:
 ```
-ffmpeg -i $INPUT_FILE -an -c:v libx264 -bsf:v h264_mp4toannexb -b:v 2M -max_delay 0 -bf 0 output.h264
+ffmpeg -i $INPUT_FILE -an -c:v libx264 -bsf:v h264_mp4toannexb -b:v 2M -max_delay 0 -bf 0 video.h264
+```
+
+### MIME_TYPE_HEVC (H265)
+Video must be under `samples/video.h265`
+
+ffmpeg convert command:
+```
+ffmpeg -i $INPUT_FILE -an -c:v libx265 -bsf:v hevc_mp4toannexb -b:v 2M -max_delay 0 -bf 0 video.h265
 ```
