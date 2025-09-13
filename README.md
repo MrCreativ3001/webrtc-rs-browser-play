@@ -33,3 +33,10 @@ Example gstreamer pipeline for playing the test source:
 ```
 gst-launch-1.0 videotestsrc is-live=true pattern=smpte ! x264enc tune=zerolatency bitrate=500 speed-preset=ultrafast ! rtph264pay config-interval=1 pt=96 ! udpsink host=127.0.0.1 port=8001
 ```
+
+### MIME_TYPE_H265
+Example gstreamer pipeline for playing the test source:
+
+```
+gst-launch-1.0 videotestsrc is-live=true pattern=smpte ! x265enc tune=zerolatency bitrate=500 speed-preset=ultrafast ! rtph265pay config-interval=1 pt=96 ! udpsink host=127.0.0.1 port=8001
+```

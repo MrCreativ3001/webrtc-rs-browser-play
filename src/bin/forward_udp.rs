@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use tokio::{net::UdpSocket, spawn};
 use webrtc::{
-    api::media_engine::{MIME_TYPE_H264, MediaEngine},
+    api::media_engine::{MIME_TYPE_HEVC, MediaEngine},
     interceptor::registry::Registry,
     peer_connection::{RTCPeerConnection, configuration::RTCConfiguration},
     rtp_transceiver::rtp_codec::RTCRtpCodecCapability,
@@ -13,7 +13,7 @@ use webrtc_rs_browser_play::RtcConnection;
 const IP: &str = "0.0.0.0";
 const PORT: u16 = 8001;
 
-const CODEC: &str = MIME_TYPE_H264;
+const CODEC: &str = MIME_TYPE_HEVC;
 
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
@@ -63,6 +63,7 @@ impl RtcConnection for UdpForwardConnection {
             // Udp mtu is 1600
             let mut buf = [0; 1600];
 
+            println!("listening for udp packets to forward");
             while let Ok(read) = listener.recv(&mut buf).await {
                 let buf = &buf[..read];
 
