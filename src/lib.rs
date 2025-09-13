@@ -27,6 +27,11 @@ use webrtc::{
     },
 };
 
+pub const IP: &str = "0.0.0.0";
+pub const PORT: u16 = 8000;
+
+pub mod video;
+
 pub trait RtcConnection: Default {
     fn init(
         &mut self,
@@ -46,8 +51,6 @@ pub trait RtcConnection: Default {
     }
 }
 
-pub const IP: &str = "0.0.0.0";
-
 pub async fn main<Impl>() -> std::io::Result<()>
 where
     Impl: RtcConnection + Send + Sync + 'static,
@@ -57,7 +60,7 @@ where
             .service(web::resource("/signaling").get(signaling_ws::<Impl>))
             .service(Files::new("/", "static").index_file("index.html"))
     })
-    .bind((IP, 8000))?
+    .bind((IP, PORT))?
     .run()
     .await
 }
