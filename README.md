@@ -3,10 +3,10 @@
 An example showing how to play a video with [webrtc rs](https://github.com/webrtc-rs/webrtc/) to a browser.
 
 These are the examples:
-- [play_file](#play_file): Play a file from a raw annex b prefixed file
+- [play_file / play_file_payloader](#play_file--play_file_payloader): Play a file from a raw annex b prefixed file
 - [forward udp](#): Forward raw udp packets
 
-## play_file
+## play_file / play_file_payloader
 Get yourself a video and change the codec variable based on the codec you want to use:
 
 ### MIME_TYPE_H264
