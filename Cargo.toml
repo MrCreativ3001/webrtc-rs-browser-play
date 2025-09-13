@@ -3,6 +3,12 @@ name = "webrtc-rs-browser-play"
 version = "0.1.0"
 edition = "2024"
 
+[[bin]]
+name = "play_file"
+
+[[bin]]
+name = "forward_udp"
+
 [dependencies]
 tokio = { version = "1.47.1", features = ["sync"] }
 

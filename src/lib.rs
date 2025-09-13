@@ -1,38 +1,23 @@
-use std::{
-    io::Cursor,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, Ordering},
-    },
-    time::Duration,
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
 };
 
 use actix_files::Files;
 use actix_web::{
-    App, Error, HttpRequest, HttpResponse, HttpServer, get,
+    App, Error, HttpRequest, HttpResponse, HttpServer,
     rt::spawn,
-    web::{Bytes, Payload},
+    web::{self, Payload},
 };
 use actix_ws::Message;
-use memchr::memmem::find_iter;
 use serde::{Deserialize, Serialize};
-use tokio::{
-    fs,
-    sync::{
-        Notify,
-        mpsc::{Sender, channel},
-    },
-    time::interval,
-};
+use tokio::sync::mpsc::{Sender, channel};
 use webrtc::{
     api::{
-        APIBuilder,
-        interceptor_registry::register_default_interceptors,
-        media_engine::{MIME_TYPE_H264, MIME_TYPE_HEVC, MediaEngine},
+        APIBuilder, interceptor_registry::register_default_interceptors, media_engine::MediaEngine,
     },
     ice_transport::ice_candidate::{RTCIceCandidate, RTCIceCandidateInit},
     interceptor::registry::Registry,
-    media::{Sample, io::h264_reader::H264Reader},
     peer_connection::{
         RTCPeerConnection,
         configuration::RTCConfiguration,
@@ -40,20 +25,36 @@ use webrtc::{
         sdp::{sdp_type::RTCSdpType, session_description::RTCSessionDescription},
         signaling_state::RTCSignalingState,
     },
-    rtp::codecs::h264::ANNEXB_NALUSTART_CODE,
-    rtp_transceiver::rtp_codec::RTCRtpCodecCapability,
-    track::track_local::track_local_static_sample::TrackLocalStaticSample,
 };
 
-pub const IP: &str = "0.0.0.0";
-pub const CODEC: &str = MIME_TYPE_HEVC;
-pub const FPS: f64 = 60.0;
+pub trait RtcConnection: Default {
+    fn init(
+        &mut self,
+        media_engine: &mut MediaEngine,
+        registry: &mut Registry,
+    ) -> impl Future<Output = RTCConfiguration> + Send;
 
-#[tokio::main]
-async fn main() -> std::io::Result<()> {
+    fn init_connection(&self, connection: &RTCPeerConnection) -> impl Future<Output = ()> + Send;
+
+    fn on_connection_state_change(
+        &self,
+        state: RTCPeerConnectionState,
+    ) -> impl Future<Output = ()> + Send {
+        let _ = state;
+
+        async move {}
+    }
+}
+
+pub const IP: &str = "0.0.0.0";
+
+pub async fn main<Impl>() -> std::io::Result<()>
+where
+    Impl: RtcConnection + Send + Sync + 'static,
+{
     HttpServer::new(|| {
         App::new()
-            .service(signaling_ws)
+            .service(web::resource("/signaling").get(signaling_ws::<Impl>))
             .service(Files::new("/", "static").index_file("index.html"))
     })
     .bind((IP, 8000))?
@@ -61,8 +62,10 @@ async fn main() -> std::io::Result<()> {
     .await
 }
 
-#[get("/signaling")]
-async fn signaling_ws(request: HttpRequest, payload: Payload) -> Result<HttpResponse, Error> {
+async fn signaling_ws<Impl>(request: HttpRequest, payload: Payload) -> Result<HttpResponse, Error>
+where
+    Impl: RtcConnection + Send + Sync + 'static,
+{
     println!("got signaling client");
 
     let (response, session, stream) = actix_ws::handle(&request, payload)?;
@@ -81,7 +84,7 @@ async fn signaling_ws(request: HttpRequest, payload: Payload) -> Result<HttpResp
             }
         });
 
-        let peer = RtcConnection::new(sender).await;
+        let peer = RawRtcConnection::<Impl>::new(sender).await;
 
         while let Some(Ok(message)) = stream.recv().await {
             let text = match message {
@@ -108,15 +111,20 @@ pub enum SignalingMessage {
     IceCandidate(RTCIceCandidateInit),
 }
 
-struct RtcConnection {
+struct RawRtcConnection<ConnectionImpl> {
     send_ws_message: Sender<SignalingMessage>,
     making_offer: AtomicBool,
     is_setting_remote_answer: AtomicBool,
     peer: Arc<RTCPeerConnection>,
-    connected: Notify,
+    imp: ConnectionImpl,
 }
-impl RtcConnection {
+impl<Impl> RawRtcConnection<Impl>
+where
+    Impl: RtcConnection + Send + Sync + 'static,
+{
     pub async fn new(send_ws_message: Sender<SignalingMessage>) -> Arc<Self> {
+        let mut imp = Impl::default();
+
         let mut media_engine = MediaEngine::default();
         media_engine
             .register_default_codecs()
@@ -126,14 +134,12 @@ impl RtcConnection {
         registry = register_default_interceptors(registry, &mut media_engine)
             .expect("register_default_interceptor");
 
+        let config = imp.init(&mut media_engine, &mut registry).await;
+
         let api = APIBuilder::new()
             .with_media_engine(media_engine)
             .with_interceptor_registry(registry)
             .build();
-
-        let config = RTCConfiguration {
-            ..Default::default()
-        };
 
         let peer = api
             .new_peer_connection(config)
@@ -145,7 +151,7 @@ impl RtcConnection {
             making_offer: Default::default(),
             is_setting_remote_answer: Default::default(),
             peer: Arc::new(peer),
-            connected: Notify::new(),
+            imp,
         });
 
         this.peer.on_negotiation_needed(Box::new({
@@ -172,96 +178,6 @@ impl RtcConnection {
             }
         }));
 
-        // Video track
-        let track = Arc::new(TrackLocalStaticSample::new(
-            RTCRtpCodecCapability {
-                mime_type: CODEC.to_string(),
-                ..Default::default()
-            },
-            "video".to_string(),
-            "stream".to_string(),
-        ));
-
-        let rtp_sender = this.peer.add_track(track.clone()).await.expect("add track");
-
-        // Read incoming RTCP packets
-        // Before these packets are returned they are processed by interceptors. For things
-        // like NACK this needs to be called.
-        spawn(async move {
-            let mut rtcp_buf = vec![0u8; 1500];
-            while let Ok((_, _)) = rtp_sender.read(&mut rtcp_buf).await {}
-        });
-
-        let file = fs::read("./samples/video.h264").await.expect("read file");
-
-        let mut ticker = interval(Duration::from_secs_f64(1.0 / FPS));
-
-        match CODEC {
-            MIME_TYPE_H264 => {
-                let this = this.clone();
-
-                spawn(async move {
-                    let reader = Cursor::new(file);
-                    let mut h264 = H264Reader::new(reader, 1_000_000);
-
-                    this.connected.notified().await;
-                    println!("sending video");
-
-                    while let Ok(nal) = h264.next_nal() {
-                        track
-                            .write_sample(&Sample {
-                                data: nal.data.freeze(),
-                                duration: Duration::from_secs(1),
-                                ..Default::default()
-                            })
-                            .await
-                            .expect("write sample");
-
-                        ticker.tick().await;
-                    }
-
-                    println!("finished video");
-                });
-            }
-            MIME_TYPE_HEVC => {
-                let this = this.clone();
-
-                spawn(async move {
-                    let h265_nals = find_iter(&file, &ANNEXB_NALUSTART_CODE);
-
-                    let mut previous_nal = 0;
-
-                    this.connected.notified().await;
-                    println!("sending video");
-
-                    for next_nal in h265_nals {
-                        if next_nal == 0 {
-                            continue;
-                        }
-
-                        let range = (previous_nal + ANNEXB_NALUSTART_CODE.len())..next_nal;
-                        let data = &file[range];
-
-                        track
-                            .write_sample(&Sample {
-                                data: Bytes::copy_from_slice(data),
-                                duration: Duration::from_secs(1),
-                                ..Default::default()
-                            })
-                            .await
-                            .expect("write sample");
-
-                        previous_nal = next_nal;
-
-                        ticker.tick().await;
-                    }
-
-                    println!("finished video");
-                });
-            }
-            _ => panic!("unable to play codec {CODEC}"),
-        }
-
         this.peer.on_peer_connection_state_change(Box::new({
             let this = this.clone();
 
@@ -269,10 +185,12 @@ impl RtcConnection {
                 let this = this.clone();
 
                 Box::pin(async move {
-                    this.on_connection_stage_change(state).await;
+                    this.on_connection_state_change(state).await;
                 })
             }
         }));
+
+        this.imp.init_connection(&this.peer).await;
 
         this
     }
@@ -355,11 +273,7 @@ impl RtcConnection {
         }
     }
 
-    async fn on_connection_stage_change(&self, state: RTCPeerConnectionState) {
-        if state == RTCPeerConnectionState::Connected {
-            println!("webrtc peer connected");
-
-            self.connected.notify_waiters();
-        }
+    async fn on_connection_state_change(&self, state: RTCPeerConnectionState) {
+        self.imp.on_connection_state_change(state).await;
     }
 }
