@@ -14,7 +14,9 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc::{Sender, channel};
 use webrtc::{
     api::{
-        APIBuilder, interceptor_registry::register_default_interceptors, media_engine::MediaEngine,
+        APIBuilder,
+        interceptor_registry::register_default_interceptors,
+        media_engine::{MIME_TYPE_H264, MediaEngine},
     },
     ice_transport::ice_candidate::{RTCIceCandidate, RTCIceCandidateInit},
     interceptor::registry::Registry,
@@ -29,6 +31,9 @@ use webrtc::{
 
 pub const IP: &str = "0.0.0.0";
 pub const PORT: u16 = 8000;
+
+pub const CODEC: &str = MIME_TYPE_H264;
+pub const FPS: f64 = 60.0;
 
 pub mod video;
 

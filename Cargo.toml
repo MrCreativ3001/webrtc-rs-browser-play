@@ -7,6 +7,9 @@ edition = "2024"
 name = "play_file"
 
 [[bin]]
+name = "play_file_payloader"
+
+[[bin]]
 name = "forward_udp"
 
 [dependencies]
