@@ -2667,7 +2667,6 @@ dependencies = [
  "actix-ws",
  "anyhow",
  "bytes",
- "memchr",
  "num",
  "num-derive",
  "num-traits",

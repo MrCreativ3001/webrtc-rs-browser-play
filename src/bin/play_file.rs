@@ -2,7 +2,6 @@ use std::{io::Cursor, ops::Range, sync::Arc, time::Duration};
 
 use actix_web::web::Bytes;
 use bytes::BytesMut;
-use memchr::memmem::find_iter;
 use tokio::{fs, spawn, sync::Notify, time::interval};
 use webrtc::{
     api::media_engine::{MIME_TYPE_H264, MIME_TYPE_HEVC, MediaEngine},
@@ -12,10 +11,7 @@ use webrtc::{
         peer_connection_state::RTCPeerConnectionState,
     },
     rtp::{
-        codecs::{
-            h264::{ANNEXB_NALUSTART_CODE, H264Payloader},
-            h265::RTP_OUTBOUND_MTU,
-        },
+        codecs::{h264::H264Payloader, h265::RTP_OUTBOUND_MTU},
         header::Header,
         packet::Packet,
         packetizer::Payloader,
@@ -25,11 +21,14 @@ use webrtc::{
 };
 use webrtc_rs_browser_play::{
     RtcConnection,
-    video::{h264::H264Reader, h265::payloader::H265Payloader},
+    video::{
+        h264::H264Reader,
+        h265::{payloader::H265Payloader, reader::H265Reader},
+    },
 };
 
 pub const FPS: f64 = 60.0;
-pub const CODEC: &str = MIME_TYPE_H264;
+pub const CODEC: &str = MIME_TYPE_HEVC;
 
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
@@ -77,6 +76,7 @@ impl RtcConnection for VideoConnection {
         });
 
         let file = fs::read("./samples/video.h264").await.expect("read file");
+        let reader = Cursor::new(file);
 
         let mut ticker = interval(Duration::from_secs_f64(1.0 / FPS));
 
@@ -85,7 +85,6 @@ impl RtcConnection for VideoConnection {
         match CODEC {
             MIME_TYPE_H264 => {
                 spawn(async move {
-                    let reader = Cursor::new(file);
                     let mut h264 = H264Reader::new(reader, 1_000_000);
                     let mut payloader = H264Payloader::default();
 
@@ -116,32 +115,26 @@ impl RtcConnection for VideoConnection {
             }
             MIME_TYPE_HEVC => {
                 spawn(async move {
-                    let h265_nals = find_iter(&file, &ANNEXB_NALUSTART_CODE);
+                    let mut h265 = H265Reader::new(reader, 1_000_000);
                     let mut payloader = H265Payloader::default();
-
-                    let mut previous_nal = 0;
 
                     connected.notified().await;
                     println!("sending video");
 
                     let mut frames = 0;
-                    for next_nal in h265_nals {
-                        if next_nal == 0 {
-                            continue;
-                        }
-
-                        let range = (previous_nal + ANNEXB_NALUSTART_CODE.len())..next_nal;
-                        let data = &file[range];
+                    while let Ok(Some(nal)) = h265.next_nal() {
+                        let bytes = trim_bytes_to_range(
+                            nal.full,
+                            nal.header_range.start..nal.payload_range.end,
+                        );
 
                         let packets = payloader
-                            .payload(RTP_OUTBOUND_MTU - 12, &Bytes::copy_from_slice(data))
+                            .payload(RTP_OUTBOUND_MTU - 12, &bytes.freeze())
                             .expect("failed to payload");
 
                         sender
                             .send(packets, (frames as f64 / FPS * 90000.0) as u32)
                             .await;
-
-                        previous_nal = next_nal;
 
                         frames += 1;
                         ticker.tick().await;

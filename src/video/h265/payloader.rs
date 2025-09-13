@@ -167,7 +167,7 @@ impl Payloader for H265Payloader {
             header.nal_unit_type,
             NalUnitType::VpsNut | NalUnitType::SpsNut | NalUnitType::PpsNut
         ) {
-            return Ok(vec![]);
+            return Ok(vec![Self::build_single_packet(b.clone())]);
         }
 
         if b.len() <= mtu {
