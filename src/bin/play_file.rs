@@ -12,7 +12,9 @@ use webrtc::{
     rtp_transceiver::rtp_codec::RTCRtpCodecCapability,
     track::track_local::track_local_static_sample::TrackLocalStaticSample,
 };
-use webrtc_rs_browser_play::{CODEC, FPS, RtcConnection, video::h265::reader::H265Reader};
+use webrtc_rs_browser_play::{
+    CODEC, FPS, RtcConnection, file_name, video::h265::reader::H265Reader,
+};
 
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
@@ -59,7 +61,9 @@ impl RtcConnection for VideoConnection {
             while let Ok((_, _)) = rtp_sender.read(&mut rtcp_buf).await {}
         });
 
-        let file = fs::read("./samples/video.h264").await.expect("read file");
+        let file = fs::read(file_name(CODEC).expect("file name"))
+            .await
+            .expect("read file");
         let reader = Cursor::new(file);
 
         let mut ticker = interval(Duration::from_secs_f64(1.0 / FPS));
@@ -99,7 +103,6 @@ impl RtcConnection for VideoConnection {
                     while let Ok(Some(nal)) = h265.next_nal() {
                         track
                             .write_sample(&Sample {
-                                // nalu including start code
                                 data: nal.full.freeze(),
                                 duration: Duration::from_secs(1),
                                 ..Default::default()

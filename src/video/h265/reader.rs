@@ -7,7 +7,7 @@ use bytes::BytesMut;
 use num::FromPrimitive;
 use num_derive::FromPrimitive;
 
-use crate::video::annexb::{AnnexBSplitter, AnnexBStartCode};
+use crate::video::annexb::{AnnexBSplitter, AnnexBSplitterConfig, AnnexBStartCode};
 
 #[allow(unused)]
 pub struct Nal {
@@ -164,7 +164,14 @@ where
 {
     pub fn new(reader: R, capacity: usize) -> Self {
         Self {
-            annex_b: AnnexBSplitter::new(reader, capacity),
+            annex_b: AnnexBSplitter::new(
+                reader,
+                capacity,
+                AnnexBSplitterConfig {
+                    split_b3: false,
+                    split_b4: true,
+                },
+            ),
         }
     }
 

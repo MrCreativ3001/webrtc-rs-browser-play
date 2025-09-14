@@ -16,7 +16,7 @@ use webrtc::{
     api::{
         APIBuilder,
         interceptor_registry::register_default_interceptors,
-        media_engine::{MIME_TYPE_H264, MediaEngine},
+        media_engine::{MIME_TYPE_H264, MIME_TYPE_HEVC, MediaEngine},
     },
     ice_transport::ice_candidate::{RTCIceCandidate, RTCIceCandidateInit},
     interceptor::registry::Registry,
@@ -32,7 +32,7 @@ use webrtc::{
 pub const IP: &str = "0.0.0.0";
 pub const PORT: u16 = 8000;
 
-pub const CODEC: &str = MIME_TYPE_H264;
+pub const CODEC: &str = MIME_TYPE_HEVC;
 pub const FPS: f64 = 60.0;
 
 pub mod video;
@@ -283,5 +283,13 @@ where
 
     async fn on_connection_state_change(&self, state: RTCPeerConnectionState) {
         self.imp.on_connection_state_change(state).await;
+    }
+}
+
+pub fn file_name(mime_type: &str) -> Option<String> {
+    match mime_type {
+        MIME_TYPE_H264 => Some("./samples/video.h264".to_string()),
+        MIME_TYPE_HEVC => Some("./samples/video.h265".to_string()),
+        _ => None,
     }
 }

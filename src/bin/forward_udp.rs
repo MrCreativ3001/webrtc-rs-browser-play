@@ -2,18 +2,16 @@ use std::sync::Arc;
 
 use tokio::{net::UdpSocket, spawn};
 use webrtc::{
-    api::media_engine::{MIME_TYPE_HEVC, MediaEngine},
+    api::media_engine::MediaEngine,
     interceptor::registry::Registry,
     peer_connection::{RTCPeerConnection, configuration::RTCConfiguration},
     rtp_transceiver::rtp_codec::RTCRtpCodecCapability,
     track::track_local::{TrackLocalWriter, track_local_static_rtp::TrackLocalStaticRTP},
 };
-use webrtc_rs_browser_play::RtcConnection;
+use webrtc_rs_browser_play::{CODEC, RtcConnection};
 
 const IP: &str = "0.0.0.0";
 const PORT: u16 = 8001;
-
-const CODEC: &str = MIME_TYPE_HEVC;
 
 #[tokio::main]
 async fn main() -> std::io::Result<()> {

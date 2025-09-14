@@ -20,7 +20,7 @@ use webrtc::{
     track::track_local::{TrackLocalWriter, track_local_static_rtp::TrackLocalStaticRTP},
 };
 use webrtc_rs_browser_play::{
-    CODEC, FPS, RtcConnection,
+    CODEC, FPS, RtcConnection, file_name,
     video::{
         h264::H264Reader,
         h265::{payloader::H265Payloader, reader::H265Reader},
@@ -72,7 +72,9 @@ impl RtcConnection for VideoConnection {
             while let Ok((_, _)) = rtp_sender.read(&mut rtcp_buf).await {}
         });
 
-        let file = fs::read("./samples/video.h264").await.expect("read file");
+        let file = fs::read(file_name(CODEC).expect("file name"))
+            .await
+            .expect("read file");
         let reader = Cursor::new(file);
 
         let mut ticker = interval(Duration::from_secs_f64(1.0 / FPS));

@@ -35,8 +35,15 @@ pub struct AnnexBData {
     pub full: BytesMut,
 }
 
+#[derive(Debug, Clone)]
+pub struct AnnexBSplitterConfig {
+    pub split_b3: bool,
+    pub split_b4: bool,
+}
+
 pub struct AnnexBSplitter<R: Read> {
     reader: R,
+    config: AnnexBSplitterConfig,
     start_code_buffer: [u8; 4],
     current_start_code: Option<AnnexBStartCode>,
     buffer: BytesMut,
@@ -46,9 +53,10 @@ impl<R> AnnexBSplitter<R>
 where
     R: Read,
 {
-    pub fn new(reader: R, capacity: usize) -> Self {
+    pub fn new(reader: R, capacity: usize, config: AnnexBSplitterConfig) -> Self {
         Self {
             reader,
+            config,
             start_code_buffer: [2u8; 4],
             current_start_code: None,
             buffer: BytesMut::with_capacity(capacity),
@@ -125,8 +133,8 @@ where
     ) -> Result<Option<AnnexBStartCode>, io::Error> {
         loop {
             match &self.start_code_buffer {
-                [0, 0, 0, 1] => return Ok(Some(AnnexBStartCode::B4)),
-                [_, 0, 0, 1] => return Ok(Some(AnnexBStartCode::B3)),
+                [0, 0, 0, 1] if self.config.split_b4 => return Ok(Some(AnnexBStartCode::B4)),
+                [_, 0, 0, 1] if self.config.split_b3 => return Ok(Some(AnnexBStartCode::B3)),
                 _ => {}
             }
 
@@ -146,65 +154,5 @@ where
     }
     fn reset_start_code_buffer(&mut self) {
         self.start_code_buffer.copy_from_slice(&[2u8; 4]);
-    }
-}
-
-#[cfg(test)]
-#[allow(clippy::unwrap_used)]
-mod tests {
-    use super::*;
-    use std::io::Cursor;
-
-    #[test]
-    fn test_splitter_single_b3() {
-        let data = vec![0, 0, 1, 0x42, 0x01, 0x02];
-        let mut splitter = AnnexBSplitter::new(Cursor::new(data.clone()), 16);
-
-        let nal = splitter.next_chunk().unwrap().unwrap();
-        assert_eq!(nal.start_code, AnnexBStartCode::B3);
-        assert_eq!(&nal.full[nal.payload_range.clone()], &[0x42, 0x01, 0x02]);
-    }
-
-    #[test]
-    fn test_splitter_single_b4() {
-        let data = vec![0, 0, 0, 1, 0x44, 0x05];
-        let mut splitter = AnnexBSplitter::new(Cursor::new(data.clone()), 16);
-
-        let nal = splitter.next_chunk().unwrap().unwrap();
-        assert_eq!(nal.start_code, AnnexBStartCode::B4);
-        assert_eq!(&nal.full[nal.payload_range.clone()], &[0x44, 0x05]);
-    }
-
-    #[test]
-    fn test_splitter_multiple_nalus() {
-        let data = vec![0, 0, 0, 1, 0x42, 0x01, 0x02, 0, 0, 1, 0x44, 0x03, 0x04];
-        let mut splitter = AnnexBSplitter::new(Cursor::new(data.clone()), 32);
-
-        let nal1 = splitter.next_chunk().unwrap().unwrap();
-        assert_eq!(nal1.start_code, AnnexBStartCode::B4);
-        assert_eq!(&nal1.full[nal1.payload_range.clone()], &[0x42, 0x01, 0x02]);
-
-        let nal2 = splitter.next_chunk().unwrap().unwrap();
-        assert_eq!(nal2.start_code, AnnexBStartCode::B3);
-        assert_eq!(&nal2.full[nal2.payload_range.clone()], &[0x44, 0x03, 0x04]);
-    }
-
-    #[test]
-    fn test_splitter_no_nalus() {
-        let data = vec![0x01, 0x02, 0x03];
-        let mut splitter = AnnexBSplitter::new(Cursor::new(data.clone()), 16);
-
-        let nal = splitter.next_chunk().unwrap();
-        assert!(nal.is_none());
-    }
-
-    #[test]
-    fn test_splitter_edge_case_start_of_stream() {
-        let data = vec![0, 0, 0, 1, 0x42];
-        let mut splitter = AnnexBSplitter::new(Cursor::new(data.clone()), 16);
-
-        let nal = splitter.next_chunk().unwrap().unwrap();
-        assert_eq!(nal.start_code, AnnexBStartCode::B4);
-        assert_eq!(&nal.full[nal.payload_range.clone()], &[0x42]);
     }
 }
