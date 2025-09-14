@@ -38,5 +38,5 @@ gst-launch-1.0 videotestsrc is-live=true pattern=smpte ! x264enc ! rtph264pay ! 
 Example gstreamer pipeline for playing the test source:
 
 ```
-gst-launch-1.0 videotestsrc ! video/x-raw,width=640,height=480,format=I420 ! x265enc ! rtph265pay ! udpsink host=127.0.0.1 port=8001
+gst-launch-1.0 videotestsrc is-live=true pattern=smpte ! video/x-raw,width=1280,height=720,format=I420 ! x265enc key-int-max=30 ! rtph265pay config-interval=-1 aggregate-mode=zero-latency ! udpsink host=127.0.0.1 port=8001
 ```
