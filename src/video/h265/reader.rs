@@ -168,7 +168,7 @@ where
                 reader,
                 capacity,
                 AnnexBSplitterConfig {
-                    split_b3: false,
+                    split_b3: true,
                     split_b4: true,
                 },
             ),

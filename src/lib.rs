@@ -134,9 +134,6 @@ where
         let mut imp = Impl::default();
 
         let mut media_engine = MediaEngine::default();
-        media_engine
-            .register_default_codecs()
-            .expect("register_default_codecs");
 
         let mut registry = Registry::new();
         registry = register_default_interceptors(registry, &mut media_engine)

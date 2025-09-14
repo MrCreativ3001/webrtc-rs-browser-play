@@ -1,5 +1,7 @@
 use std::{io::Cursor, sync::Arc, time::Duration};
 
+use bytes::Bytes;
+use memchr::memmem::find_iter;
 use tokio::{fs, spawn, sync::Notify, time::interval};
 use webrtc::{
     api::media_engine::{MIME_TYPE_H264, MIME_TYPE_HEVC, MediaEngine},
@@ -9,12 +11,11 @@ use webrtc::{
         RTCPeerConnection, configuration::RTCConfiguration,
         peer_connection_state::RTCPeerConnectionState,
     },
+    rtp::codecs::h264::ANNEXB_NALUSTART_CODE,
     rtp_transceiver::rtp_codec::RTCRtpCodecCapability,
     track::track_local::track_local_static_sample::TrackLocalStaticSample,
 };
-use webrtc_rs_browser_play::{
-    CODEC, FPS, RtcConnection, file_name, video::h265::reader::H265Reader,
-};
+use webrtc_rs_browser_play::{CODEC, FPS, RtcConnection, file_name};
 
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
@@ -29,9 +30,13 @@ pub struct VideoConnection {
 impl RtcConnection for VideoConnection {
     async fn init(
         &mut self,
-        _media_engine: &mut MediaEngine,
+        media_engine: &mut MediaEngine,
         _registry: &mut Registry,
     ) -> RTCConfiguration {
+        media_engine
+            .register_default_codecs()
+            .expect("add default codecs");
+
         RTCConfiguration {
             ..Default::default()
         }
@@ -64,7 +69,6 @@ impl RtcConnection for VideoConnection {
         let file = fs::read(file_name(CODEC).expect("file name"))
             .await
             .expect("read file");
-        let reader = Cursor::new(file);
 
         let mut ticker = interval(Duration::from_secs_f64(1.0 / FPS));
 
@@ -72,6 +76,7 @@ impl RtcConnection for VideoConnection {
         match CODEC {
             MIME_TYPE_H264 => {
                 spawn(async move {
+                    let reader = Cursor::new(file);
                     let mut h264 = H264Reader::new(reader, 1_000_000);
 
                     connected.notified().await;
@@ -95,20 +100,31 @@ impl RtcConnection for VideoConnection {
             }
             MIME_TYPE_HEVC => {
                 spawn(async move {
-                    let mut h265 = H265Reader::new(reader, 1_000_000);
+                    let h265_nals = find_iter(&file, &ANNEXB_NALUSTART_CODE);
+
+                    let mut previous_nal = 0;
 
                     connected.notified().await;
                     println!("sending video");
 
-                    while let Ok(Some(nal)) = h265.next_nal() {
+                    for next_nal in h265_nals {
+                        if next_nal == 0 {
+                            continue;
+                        }
+
+                        let range = (previous_nal + ANNEXB_NALUSTART_CODE.len())..next_nal;
+                        let data = &file[range];
+
                         track
                             .write_sample(&Sample {
-                                data: nal.full.freeze(),
-                                duration: Duration::from_secs(1),
+                                data: Bytes::copy_from_slice(data),
+                                duration: Duration::from_secs_f64(1.0 / FPS),
                                 ..Default::default()
                             })
                             .await
                             .expect("write sample");
+
+                        previous_nal = next_nal;
 
                         ticker.tick().await;
                     }

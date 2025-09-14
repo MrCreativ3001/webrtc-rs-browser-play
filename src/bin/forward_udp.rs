@@ -24,9 +24,13 @@ pub struct UdpForwardConnection {}
 impl RtcConnection for UdpForwardConnection {
     async fn init(
         &mut self,
-        _media_engine: &mut MediaEngine,
+        media_engine: &mut MediaEngine,
         _registry: &mut Registry,
     ) -> RTCConfiguration {
+        media_engine
+            .register_default_codecs()
+            .expect("add default codecs");
+
         RTCConfiguration {
             ..Default::default()
         }

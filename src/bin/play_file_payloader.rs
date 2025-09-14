@@ -1,6 +1,7 @@
 use std::{io::Cursor, ops::Range, sync::Arc, time::Duration};
 
 use actix_web::web::Bytes;
+use base64::{Engine, engine::general_purpose};
 use bytes::BytesMut;
 use tokio::{fs, spawn, sync::Notify, time::interval};
 use webrtc::{
@@ -16,14 +17,17 @@ use webrtc::{
         packet::Packet,
         packetizer::Payloader,
     },
-    rtp_transceiver::rtp_codec::RTCRtpCodecCapability,
+    rtp_transceiver::rtp_codec::{RTCRtpCodecCapability, RTCRtpCodecParameters, RTPCodecType},
     track::track_local::{TrackLocalWriter, track_local_static_rtp::TrackLocalStaticRTP},
 };
 use webrtc_rs_browser_play::{
     CODEC, FPS, RtcConnection, file_name,
     video::{
         h264::H264Reader,
-        h265::{payloader::H265Payloader, reader::H265Reader},
+        h265::{
+            payloader::H265Payloader,
+            reader::{H265Reader, NalUnitType},
+        },
     },
 };
 
@@ -32,17 +36,94 @@ async fn main() -> std::io::Result<()> {
     webrtc_rs_browser_play::main::<VideoConnection>().await
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct VideoConnection {
+    codec: RTCRtpCodecCapability,
     connected: Arc<Notify>,
+}
+
+impl Default for VideoConnection {
+    fn default() -> Self {
+        Self {
+            codec: RTCRtpCodecCapability {
+                mime_type: CODEC.to_string(),
+                ..Default::default()
+            },
+            connected: Default::default(),
+        }
+    }
 }
 
 impl RtcConnection for VideoConnection {
     async fn init(
         &mut self,
-        _media_engine: &mut MediaEngine,
+        media_engine: &mut MediaEngine,
         _registry: &mut Registry,
     ) -> RTCConfiguration {
+        if CODEC == MIME_TYPE_HEVC {
+            // find the first sps,vps,pps
+            let file = fs::read(file_name(CODEC).expect("file name"))
+                .await
+                .expect("read file");
+            let reader = Cursor::new(file);
+            let mut h265 = H265Reader::new(reader, 1_000_000);
+
+            let mut vps = None;
+            let mut sps = None;
+            let mut pps = None;
+
+            while (vps.is_none() || sps.is_none() | pps.is_none())
+                && let Ok(Some(nal)) = h265.next_nal()
+            {
+                let bytes =
+                    trim_bytes_to_range(nal.full, nal.header_range.start..nal.payload_range.end);
+
+                match nal.header.nal_unit_type {
+                    NalUnitType::VpsNut => {
+                        vps = Some(bytes);
+                    }
+                    NalUnitType::SpsNut => {
+                        sps = Some(bytes);
+                    }
+                    NalUnitType::PpsNut => {
+                        pps = Some(bytes);
+                    }
+                    _ => {}
+                }
+            }
+
+            if vps.is_none() || sps.is_none() | pps.is_none() {
+                panic!("didn't find vps,sps,pps");
+            }
+
+            let vps_b64 = general_purpose::STANDARD.encode(vps.unwrap());
+            let sps_b64 = general_purpose::STANDARD.encode(sps.unwrap());
+            let pps_b64 = general_purpose::STANDARD.encode(pps.unwrap());
+
+            self.codec = RTCRtpCodecCapability {
+                mime_type: MIME_TYPE_HEVC.to_owned(),
+                clock_rate: 90000,
+                channels: 0,
+                sdp_fmtp_line: format!(
+                    "sprop-vps={vps_b64}; sprop-sps={sps_b64}; sprop-pps={pps_b64}"
+                ),
+                rtcp_feedback: vec![],
+            };
+        }
+        println!("Codec: {:?}", self.codec);
+
+        // add the codec
+        media_engine
+            .register_codec(
+                RTCRtpCodecParameters {
+                    capability: self.codec.clone(),
+                    payload_type: 126,
+                    ..Default::default()
+                },
+                RTPCodecType::Video,
+            )
+            .expect("add codec");
+
         RTCConfiguration {
             ..Default::default()
         }
@@ -51,10 +132,7 @@ impl RtcConnection for VideoConnection {
     async fn init_connection(&self, connection: &RTCPeerConnection) {
         // Video track
         let track = Arc::new(TrackLocalStaticRTP::new(
-            RTCRtpCodecCapability {
-                mime_type: CODEC.to_string(),
-                ..Default::default()
-            },
+            self.codec.clone(),
             "video".to_string(),
             "stream".to_string(),
         ));

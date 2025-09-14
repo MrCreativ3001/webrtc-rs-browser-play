@@ -130,6 +130,7 @@ impl Payloader for H265Payloader {
         let mut header = [0u8; 2];
         header.copy_from_slice(&b[0..2]);
         let header = NalHeader::parse(header);
+        println!("{:?}", header);
 
         if header.nal_unit_type == NalUnitType::VpsNut {
             self.vps_nalu.replace(b.clone());
