@@ -1,17 +1,30 @@
 use bytes::{Bytes, BytesMut};
+use num::FromPrimitive;
 use webrtc::rtp::{self, packetizer::Payloader};
 
 use crate::video::h265::reader::{NalHeader, NalUnitType};
 
 #[derive(Debug, Clone, Copy)]
 pub struct FuHeader {
-    start: bool,
-    end: bool,
-    nal_unit_type: NalUnitType,
+    pub start: bool,
+    pub end: bool,
+    pub nal_unit_type: NalUnitType,
 }
 
 impl FuHeader {
     pub const SIZE: usize = 1;
+
+    pub fn parse(header: u8) -> Self {
+        let start = (header & 0b1000_0000) != 0;
+        let end = (header & 0b0100_0000) != 0;
+        let nal_unit_type = NalUnitType::from_u8(header & 0b0011_1111).unwrap();
+
+        FuHeader {
+            start,
+            end,
+            nal_unit_type,
+        }
+    }
 
     pub fn serialize(&self) -> u8 {
         let mut header = 0;

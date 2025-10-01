@@ -2,13 +2,19 @@ use std::sync::Arc;
 
 use tokio::{net::UdpSocket, spawn};
 use webrtc::{
-    api::media_engine::MediaEngine,
+    api::media_engine::{MIME_TYPE_HEVC, MediaEngine},
     interceptor::registry::Registry,
     peer_connection::{RTCPeerConnection, configuration::RTCConfiguration},
     rtp_transceiver::rtp_codec::RTCRtpCodecCapability,
     track::track_local::{TrackLocalWriter, track_local_static_rtp::TrackLocalStaticRTP},
 };
-use webrtc_rs_browser_play::{CODEC, RtcConnection};
+use webrtc_rs_browser_play::{
+    CODEC, RtcConnection,
+    video::h265::{
+        payloader::FuHeader,
+        reader::{NalHeader, NalUnitType},
+    },
+};
 
 const IP: &str = "0.0.0.0";
 const PORT: u16 = 8001;
@@ -68,6 +74,51 @@ impl RtcConnection for UdpForwardConnection {
             println!("listening for udp packets to forward");
             while let Ok(read) = listener.recv(&mut buf).await {
                 let buf = &buf[..read];
+
+                let debug = false;
+                if CODEC == MIME_TYPE_HEVC && debug {
+                    // skip RTP header (assume no CSRCs/extensions for now)
+                    let nal_header = &buf[12..];
+                    let header = NalHeader::parse([nal_header[0], nal_header[1]]);
+
+                    match header.nal_unit_type {
+                        NalUnitType::FragmentationUnit => {
+                            // FU-A style: 2-byte FU indicator + 1-byte FU header
+                            let fu_header = FuHeader::parse(nal_header[2]);
+                            println!(
+                                "FU packet: start={} end={} real_type={:?} (outer={:?})",
+                                fu_header.start,
+                                fu_header.end,
+                                fu_header.nal_unit_type,
+                                header.nal_unit_type
+                            );
+                        }
+                        NalUnitType::AggregationUnit => {
+                            // AP (type=48): after the 2-byte AP header, we have length-prefixed NALUs
+                            let mut offset = 2; // start after nal_header
+                            while offset + 2 <= nal_header.len() {
+                                let len = u16::from_be_bytes([
+                                    nal_header[offset],
+                                    nal_header[offset + 1],
+                                ]) as usize;
+                                offset += 2;
+                                if offset + len > nal_header.len() {
+                                    break; // malformed
+                                }
+                                let inner = &nal_header[offset..offset + len];
+                                if inner.len() >= 2 {
+                                    let inner_header = NalHeader::parse([inner[0], inner[1]]);
+                                    println!("AP inner NAL: {:?}", inner_header.nal_unit_type);
+                                }
+                                offset += len;
+                            }
+                        }
+                        _ => {
+                            // Single NALU packet
+                            println!("Single NALU: {:?}", header.nal_unit_type);
+                        }
+                    }
+                }
 
                 track.write(buf).await.expect("write raw rtp packet");
             }

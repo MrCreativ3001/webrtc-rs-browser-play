@@ -22,7 +22,11 @@ Video must be under `samples/video.h265`
 
 ffmpeg convert command:
 ```
-ffmpeg -i $INPUT_FILE -an -c:v libx265 -bsf:v hevc_mp4toannexb -b:v 2M -max_delay 0 -bf 0 video.h265
+ffmpeg -i "$INPUT_FILE" -an -c:v libx265  -pix_fmt yuv420p -bsf:v hevc_mp4toannexb -b:v 2M -max_delay 0 -bf 0 video.h265
+```
+or
+```
+gst-launch-1.0 filesrc location=video.mp4 ! decodebin ! videoconvert ! videoscale ! video/x-raw,width=1280,height=720,format=I420 ! x265enc key-int-max=30 ! h265parse stream-format=byte-stream ! filesink location=video.h265
 ```
 
 ## forward_udp

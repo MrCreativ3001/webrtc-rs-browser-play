@@ -105,7 +105,7 @@ impl RtcConnection for VideoConnection {
                 clock_rate: 90000,
                 channels: 0,
                 sdp_fmtp_line: format!(
-                    "sprop-vps={vps_b64}; sprop-sps={sps_b64}; sprop-pps={pps_b64}"
+                    "profile-space=0;profile-id=1;tier-flag=0;level-id=120; sprop-vps={vps_b64}; sprop-sps={sps_b64}; sprop-pps={pps_b64}"
                 ),
                 rtcp_feedback: vec![],
             };
