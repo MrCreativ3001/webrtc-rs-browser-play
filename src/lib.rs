@@ -17,8 +17,13 @@ use webrtc::{
         APIBuilder,
         interceptor_registry::register_default_interceptors,
         media_engine::{MIME_TYPE_H264, MIME_TYPE_HEVC, MediaEngine},
+        setting_engine::SettingEngine,
     },
-    ice_transport::ice_candidate::{RTCIceCandidate, RTCIceCandidateInit},
+    ice::udp_network::{EphemeralUDP, UDPNetwork},
+    ice_transport::{
+        ice_candidate::{RTCIceCandidate, RTCIceCandidateInit},
+        ice_candidate_type::RTCIceCandidateType,
+    },
     interceptor::registry::Registry,
     peer_connection::{
         RTCPeerConnection,
@@ -32,7 +37,7 @@ use webrtc::{
 pub const IP: &str = "0.0.0.0";
 pub const PORT: u16 = 8000;
 
-pub const CODEC: &str = MIME_TYPE_HEVC;
+pub const CODEC: &str = MIME_TYPE_H264;
 pub const FPS: f64 = 60.0;
 
 pub mod video;
@@ -141,9 +146,16 @@ where
 
         let config = imp.init(&mut media_engine, &mut registry).await;
 
+        let mut settings = SettingEngine::default();
+        settings.set_udp_network(UDPNetwork::Ephemeral(
+            EphemeralUDP::new(40000, 40100).unwrap(),
+        ));
+        settings.set_nat_1to1_ips(vec!["127.0.0.1".to_string()], RTCIceCandidateType::Host);
+
         let api = APIBuilder::new()
             .with_media_engine(media_engine)
             .with_interceptor_registry(registry)
+            .with_setting_engine(settings)
             .build();
 
         let peer = api

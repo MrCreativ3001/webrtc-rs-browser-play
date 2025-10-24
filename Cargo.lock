@@ -757,6 +757,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "dtls"
+version = "0.13.0"
+source = "git+https://github.com/webrtc-rs/webrtc.git?rev=14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a#14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a"
+dependencies = [
+ "aes",
+ "aes-gcm",
+ "async-trait",
+ "bincode",
+ "byteorder",
+ "cbc",
+ "ccm",
+ "chacha20poly1305",
+ "der-parser",
+ "hmac",
+ "log",
+ "p256",
+ "p384",
+ "portable-atomic",
+ "rand",
+ "rand_core 0.6.4",
+ "rcgen",
+ "ring",
+ "rustls",
+ "sec1",
+ "serde",
+ "sha1",
+ "sha2",
+ "thiserror",
+ "tokio",
+ "webrtc-util",
+ "x25519-dalek",
+ "x509-parser",
+]
+
+[[package]]
 name = "ecdsa"
 version = "0.16.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1222,8 +1257,8 @@ dependencies = [
 
 [[package]]
 name = "interceptor"
-version = "0.14.0"
-source = "git+https://github.com/webrtc-rs/webrtc.git?rev=f2593794#f259379474f699a624d609f14dbd7af8cbb855de"
+version = "0.15.0"
+source = "git+https://github.com/webrtc-rs/webrtc.git?rev=14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a#14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a"
 dependencies = [
  "async-trait",
  "bytes",
@@ -1859,8 +1894,8 @@ dependencies = [
 
 [[package]]
 name = "rtcp"
-version = "0.13.0"
-source = "git+https://github.com/webrtc-rs/webrtc.git?rev=f2593794#f259379474f699a624d609f14dbd7af8cbb855de"
+version = "0.14.0"
+source = "git+https://github.com/webrtc-rs/webrtc.git?rev=14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a#14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a"
 dependencies = [
  "bytes",
  "thiserror",
@@ -1869,8 +1904,8 @@ dependencies = [
 
 [[package]]
 name = "rtp"
-version = "0.13.0"
-source = "git+https://github.com/webrtc-rs/webrtc.git?rev=f2593794#f259379474f699a624d609f14dbd7af8cbb855de"
+version = "0.14.0"
+source = "git+https://github.com/webrtc-rs/webrtc.git?rev=14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a#14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a"
 dependencies = [
  "bytes",
  "memchr",
@@ -1959,8 +1994,8 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
 name = "sdp"
-version = "0.8.0"
-source = "git+https://github.com/webrtc-rs/webrtc.git?rev=f2593794#f259379474f699a624d609f14dbd7af8cbb855de"
+version = "0.10.0"
+source = "git+https://github.com/webrtc-rs/webrtc.git?rev=14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a#14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a"
 dependencies = [
  "rand",
  "substring",
@@ -2138,8 +2173,8 @@ checksum = "a8f112729512f8e442d81f95a8a7ddf2b7c6b8a1a6f509a95864142b30cab2d3"
 
 [[package]]
 name = "stun"
-version = "0.8.0"
-source = "git+https://github.com/webrtc-rs/webrtc.git?rev=f2593794#f259379474f699a624d609f14dbd7af8cbb855de"
+version = "0.9.0"
+source = "git+https://github.com/webrtc-rs/webrtc.git?rev=14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a#14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a"
 dependencies = [
  "base64",
  "crc",
@@ -2329,8 +2364,8 @@ dependencies = [
 
 [[package]]
 name = "turn"
-version = "0.10.0"
-source = "git+https://github.com/webrtc-rs/webrtc.git?rev=f2593794#f259379474f699a624d609f14dbd7af8cbb855de"
+version = "0.11.0"
+source = "git+https://github.com/webrtc-rs/webrtc.git?rev=14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a#14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a"
 dependencies = [
  "async-trait",
  "base64",
@@ -2522,12 +2557,13 @@ dependencies = [
 
 [[package]]
 name = "webrtc"
-version = "0.13.0"
-source = "git+https://github.com/webrtc-rs/webrtc.git?rev=f2593794#f259379474f699a624d609f14dbd7af8cbb855de"
+version = "0.14.0"
+source = "git+https://github.com/webrtc-rs/webrtc.git?rev=14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a#14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a"
 dependencies = [
  "arc-swap",
  "async-trait",
  "bytes",
+ "dtls",
  "hex",
  "interceptor",
  "lazy_static",
@@ -2552,7 +2588,6 @@ dependencies = [
  "url",
  "waitgroup",
  "webrtc-data",
- "webrtc-dtls",
  "webrtc-ice",
  "webrtc-mdns",
  "webrtc-media",
@@ -2563,8 +2598,8 @@ dependencies = [
 
 [[package]]
 name = "webrtc-data"
-version = "0.11.0"
-source = "git+https://github.com/webrtc-rs/webrtc.git?rev=f2593794#f259379474f699a624d609f14dbd7af8cbb855de"
+version = "0.12.0"
+source = "git+https://github.com/webrtc-rs/webrtc.git?rev=14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a#14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a"
 dependencies = [
  "bytes",
  "log",
@@ -2576,44 +2611,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "webrtc-dtls"
-version = "0.12.0"
-source = "git+https://github.com/webrtc-rs/webrtc.git?rev=f2593794#f259379474f699a624d609f14dbd7af8cbb855de"
-dependencies = [
- "aes",
- "aes-gcm",
- "async-trait",
- "bincode",
- "byteorder",
- "cbc",
- "ccm",
- "chacha20poly1305",
- "der-parser",
- "hmac",
- "log",
- "p256",
- "p384",
- "portable-atomic",
- "rand",
- "rand_core 0.6.4",
- "rcgen",
- "ring",
- "rustls",
- "sec1",
- "serde",
- "sha1",
- "sha2",
- "thiserror",
- "tokio",
- "webrtc-util",
- "x25519-dalek",
- "x509-parser",
-]
-
-[[package]]
 name = "webrtc-ice"
-version = "0.13.0"
-source = "git+https://github.com/webrtc-rs/webrtc.git?rev=f2593794#f259379474f699a624d609f14dbd7af8cbb855de"
+version = "0.14.0"
+source = "git+https://github.com/webrtc-rs/webrtc.git?rev=14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a#14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -2636,8 +2636,8 @@ dependencies = [
 
 [[package]]
 name = "webrtc-mdns"
-version = "0.9.0"
-source = "git+https://github.com/webrtc-rs/webrtc.git?rev=f2593794#f259379474f699a624d609f14dbd7af8cbb855de"
+version = "0.10.0"
+source = "git+https://github.com/webrtc-rs/webrtc.git?rev=14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a#14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a"
 dependencies = [
  "log",
  "socket2 0.5.10",
@@ -2648,8 +2648,8 @@ dependencies = [
 
 [[package]]
 name = "webrtc-media"
-version = "0.10.0"
-source = "git+https://github.com/webrtc-rs/webrtc.git?rev=f2593794#f259379474f699a624d609f14dbd7af8cbb855de"
+version = "0.11.0"
+source = "git+https://github.com/webrtc-rs/webrtc.git?rev=14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a#14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a"
 dependencies = [
  "byteorder",
  "bytes",
@@ -2680,8 +2680,8 @@ dependencies = [
 
 [[package]]
 name = "webrtc-sctp"
-version = "0.12.0"
-source = "git+https://github.com/webrtc-rs/webrtc.git?rev=f2593794#f259379474f699a624d609f14dbd7af8cbb855de"
+version = "0.13.0"
+source = "git+https://github.com/webrtc-rs/webrtc.git?rev=14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a#14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -2697,8 +2697,8 @@ dependencies = [
 
 [[package]]
 name = "webrtc-srtp"
-version = "0.15.0"
-source = "git+https://github.com/webrtc-rs/webrtc.git?rev=f2593794#f259379474f699a624d609f14dbd7af8cbb855de"
+version = "0.16.0"
+source = "git+https://github.com/webrtc-rs/webrtc.git?rev=14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a#14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a"
 dependencies = [
  "aead",
  "aes",
@@ -2719,8 +2719,8 @@ dependencies = [
 
 [[package]]
 name = "webrtc-util"
-version = "0.11.0"
-source = "git+https://github.com/webrtc-rs/webrtc.git?rev=f2593794#f259379474f699a624d609f14dbd7af8cbb855de"
+version = "0.12.0"
+source = "git+https://github.com/webrtc-rs/webrtc.git?rev=14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a#14ff7f4e782ae1b14b3f0f2d74825d971ce6f54a"
 dependencies = [
  "async-trait",
  "bitflags 1.3.2",

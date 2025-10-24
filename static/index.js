@@ -17,13 +17,13 @@ async function onWsOpen(event) {
  * @param {MessageEvent} event 
  */
 async function onWsMessage(event) {
-    console.info("Ws Message", event.data)
-
     if (typeof event.data !== "string") {
         return
     }
 
     const signaling = JSON.parse(event.data)
+    console.info("Received Ws Message", signaling)
+
     if ("iceCandidate" in signaling) {
         peer.addIceCandidate(signaling.iceCandidate)
     } else if ("description" in signaling) {
